@@ -18,6 +18,14 @@ code `0` as success and any non-zero exit code as failure. Install the binary in
 
 ## Installation
 
+```sh
+semrel plugin install @semrel/updater-go
+```
+
+This installs the binary from the registry and records its checksums in
+`.semrel.lock`. See the [plugin documentation] for configuration, prerequisites,
+and dry-run behavior.
+
 ### Binary
 
 ```bash
@@ -81,3 +89,5 @@ version. In dry-run mode it reports the edit only.
 ## License
 
 Apache-2.0
+
+[plugin documentation]: https://www.semrel.io/plugins/updaters/updater-go/
