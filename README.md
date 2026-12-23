@@ -12,11 +12,9 @@ Updates a Go source file that stores the application version.
 
 This plugin is distributed as the standalone Go binary
 `semrel-plugin-updater-go` and as a multi-platform Docker image on `ghcr.io`.
-Semrel executes the binary as a subprocess, provides plugin configuration
-through `SEMREL_PLUGIN_*` environment variables, provides release context
-through `SEMREL_*` environment variables, reads standard output, and treats exit
-code `0` as success and any non-zero exit code as failure. Install the binary in
-`~/.semrel/plugins/` or anywhere on your `$PATH`.
+semrel starts the binary and talks to it over the semrel gRPC plugin protocol
+(see [Protocol](#protocol)). Install the binary in `~/.semrel/plugins/` or
+anywhere on your `$PATH`.
 
 ## Installation
 
@@ -65,41 +63,56 @@ plugins:
 
 ## Options
 
-Every option can be set as an entry under `args` in `.semrel.yaml`. semrel
-passes each entry to the plugin as the environment variable shown in the table,
-so you can also set that variable directly (for example in your CI environment)
-instead of using `args`.
+Every option can be set as an entry under `args` in `.semrel.yaml`. You can
+also set the environment variable shown in the table (for example in your CI
+environment) instead of using `args`; an entry under `args` takes precedence.
 
 | Argument | Environment variable | Required | Description | Default |
 | --- | --- | --- | --- | --- |
 | `file` | `SEMREL_PLUGIN_FILE` | Optional | Path to the Go source file containing the version variable. | version.go |
 | `variable` | `SEMREL_PLUGIN_VARIABLE` | Optional | Go variable name to update. | Version |
 
-## `SEMREL_*` release context used
+## Release context used
 
-| Variable | Description |
+The plugin reads these fields of the release context that semrel sends with
+each call:
+
+| Field | Description |
 | --- | --- |
-| `SEMREL_VERSION` | Resolved release version for the current run. |
-| `SEMREL_NEXT_VERSION` | Next version computed by semrel for the release. |
-| `SEMREL_DRY_RUN` | Whether semrel is running in dry-run mode. |
+| `version` / `next_version` | Release version written into the file. |
+| `dry_run` | In dry-run mode the plugin only reports the diff. |
 
 ## Example behavior
 
 The plugin rewrites the selected Go version variable with the next release
 version. In dry-run mode it reports the edit only.
 
+## Testing the plugin manually
+
+Run the plugin through semrel instead of executing the binary directly:
+
+```sh
+semrel plugin call ./bin/plugin --phase pre-tag --version 1.4.0 \
+  --arg file=internal/version/version.go --dry-run
+```
+
+Running the binary on its own only supports `--version` and `--info`; anything
+else prints a hint and exits with code 2.
+
 ## Protocol
 
-The plugin speaks the gRPC plugin protocol ([ADR-001]) with semrel cores that
-support it: it serves `FilesUpdaterPlugin.UpdateFiles` (reporting the updated
-file in `updated_files` and the former standard output in `report.output`) and
-`MetadataPlugin.GetInfo`. Older semrel cores do not request gRPC, so the plugin
-falls back to the environment-variable protocol described above, with
-unchanged behavior.
+The plugin speaks only the semrel gRPC plugin protocol ([ADR-001]). It serves
+`FilesUpdaterPlugin.UpdateFiles`, which returns the updated file in
+`updated_files` and the diff or summary in `report.output`, and
+`MetadataPlugin.GetInfo`. It requires a semrel core with gRPC plugin support
+([SemRels/semrel#432]). The legacy environment/stdout/exit-code protocol is no
+longer supported. `SEMREL_PLUGIN_*` environment variables remain a valid source
+for the settings above.
 
 ## License
 
 Apache-2.0
 
 [plugin documentation]: https://www.semrel.io/plugins/updaters/updater-go/
-[ADR-001]: https://github.com/SemRels/semrel-api#dual-protocol-plugins-adr-001
+[ADR-001]: https://github.com/SemRels/semrel-api#plugin-protocol-adr-001
+[SemRels/semrel#432]: https://github.com/SemRels/semrel/pull/432

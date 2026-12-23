@@ -38,20 +38,12 @@ func readFile(t *testing.T, file string) string {
 func TestPluginBinary(t *testing.T) {
 	bin := sdktest.Build(t, ".")
 
-	t.Run("legacy", func(t *testing.T) {
-		file := writeVersionFile(t)
-		res := sdktest.RunLegacy(t, bin, map[string]string{
-			"SEMREL_VERSION":     "v1.4.0",
-			"SEMREL_PLUGIN_FILE": file,
-		})
-		if res.ExitCode != 0 {
-			t.Fatalf("exit code = %d stderr = %s", res.ExitCode, res.Stderr)
+	t.Run("without cookie", func(t *testing.T) {
+		if res := sdktest.RunWithoutCookie(t, bin); res.ExitCode != 2 {
+			t.Fatalf("exit code = %d, want 2", res.ExitCode)
 		}
-		if want := "updater-go: updated " + file + " to version 1.4.0\n"; res.Stdout != want {
-			t.Fatalf("stdout = %q, want %q", res.Stdout, want)
-		}
-		if !strings.Contains(readFile(t, file), `const Version = "1.4.0"`) {
-			t.Fatalf("file not updated: %s", readFile(t, file))
+		if res := sdktest.RunWithoutCookie(t, bin, "--version"); res.Stdout != pluginName+" dev\n" {
+			t.Fatalf("--version stdout = %q", res.Stdout)
 		}
 	})
 

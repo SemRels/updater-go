@@ -9,36 +9,24 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	semrelv1 "github.com/SemRels/semrel-api/api/gen/v1"
 	"github.com/SemRels/semrel-api/sdk"
 )
 
-// updaterServer serves FilesUpdaterPlugin.UpdateFiles by running the same
-// env-based logic as the legacy protocol.
+// updaterServer serves FilesUpdaterPlugin.UpdateFiles by running the plugin
+// logic against the release context of the request.
 type updaterServer struct {
 	semrelv1.UnimplementedFilesUpdaterPluginServer
 
+	// stderr receives the diagnostics of the logic; the core shows the
+	// plugin's stderr.
 	stderr io.Writer
-	// getenv is the fallback for keys the ReleaseContext does not carry,
-	// e.g. SEMREL_PLUGIN_* variables set directly in the CI environment.
-	getenv func(string) string
-}
-
-func newUpdaterServer() *updaterServer {
-	return &updaterServer{stderr: os.Stderr, getenv: os.Getenv}
 }
 
 func (s *updaterServer) UpdateFiles(_ context.Context, req *semrelv1.UpdateFilesRequest) (*semrelv1.UpdateFilesResponse, error) {
-	env := sdk.EnvFromContext(req.GetCtx())
-	getenv := func(key string) string {
-		if v, ok := env[key]; ok {
-			return v
-		}
-		return s.getenv(key)
-	}
+	getenv := sdk.Getenv(req.GetCtx())
 
 	var stdout, stderr bytes.Buffer
 	code := run(&stdout, io.MultiWriter(s.stderr, &stderr), getenv)
@@ -66,5 +54,5 @@ func failureMessage(code int, stderr string) string {
 			return line
 		}
 	}
-	return fmt.Sprintf("updater-go: exited with code %d", code)
+	return fmt.Sprintf("updater-go: failed with code %d", code)
 }

@@ -19,31 +19,30 @@ const (
 	pluginSchemaVersion = 1
 )
 
-// pluginVersion is set at build time via -ldflags "-X main.pluginVersion=...".
-var pluginVersion = "dev"
+// version is set at build time via -ldflags "-X main.version=...".
+var version = "dev"
 
 func main() {
 	sdk.Serve(sdk.Plugin{
 		Name:           pluginName,
-		Version:        pluginVersion,
+		Version:        version,
 		SchemaVersion:  pluginSchemaVersion,
 		SupportsDryRun: true,
-		Updater:        newUpdaterServer(),
-		Legacy:         func() int { return run(os.Stdout, os.Stderr, os.Getenv) },
+		Updater:        &updaterServer{stderr: os.Stderr},
 	})
 }
 
 func run(stdout, stderr io.Writer, getenv func(string) string) int {
 	_, _ = fmt.Fprintf(stderr, "plugin_schema_version=%d\n", pluginSchemaVersion)
-	version := getenv("SEMREL_VERSION")
-	if version == "" {
-		version = getenv("SEMREL_NEXT_VERSION")
+	releaseVersion := getenv("SEMREL_VERSION")
+	if releaseVersion == "" {
+		releaseVersion = getenv("SEMREL_NEXT_VERSION")
 	}
-	if version == "" {
+	if releaseVersion == "" {
 		_, _ = fmt.Fprintln(stderr, "updater-go: SEMREL_VERSION is required")
 		return 1
 	}
-	version = strings.TrimPrefix(version, "v")
+	releaseVersion = strings.TrimPrefix(releaseVersion, "v")
 
 	file := targetFile(getenv)
 
@@ -53,12 +52,12 @@ func run(stdout, stderr io.Writer, getenv func(string) string) int {
 	}
 
 	if isDryRun(getenv) {
-		diff, err := plugin.NewUpdater().Preview(file, varName, version)
+		diff, err := plugin.NewUpdater().Preview(file, varName, releaseVersion)
 		if err != nil {
 			_, _ = fmt.Fprintln(stderr, "updater-go:", err)
 			return 1
 		}
-		_, _ = fmt.Fprintf(stderr, "[dry-run] updater-go: would update %s to version %s\n", file, version)
+		_, _ = fmt.Fprintf(stderr, "[dry-run] updater-go: would update %s to version %s\n", file, releaseVersion)
 		if diff == "" {
 			_, _ = fmt.Fprintf(stdout, "[dry-run] no changes in %s\n", file)
 		} else {
@@ -67,12 +66,12 @@ func run(stdout, stderr io.Writer, getenv func(string) string) int {
 		return 0
 	}
 
-	if err := plugin.NewUpdater().Update(file, varName, version); err != nil {
+	if err := plugin.NewUpdater().Update(file, varName, releaseVersion); err != nil {
 		_, _ = fmt.Fprintln(stderr, "updater-go:", err)
 		return 1
 	}
 
-	_, _ = fmt.Fprintf(stdout, "updater-go: updated %s to version %s\n", file, version)
+	_, _ = fmt.Fprintf(stdout, "updater-go: updated %s to version %s\n", file, releaseVersion)
 	return 0
 }
 
