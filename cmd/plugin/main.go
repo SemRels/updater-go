@@ -10,13 +10,27 @@ import (
 	"os"
 	"strings"
 
+	"github.com/SemRels/semrel-api/sdk"
 	plugin "github.com/SemRels/updater-go/internal/plugin"
 )
 
-const pluginSchemaVersion = 1
+const (
+	pluginName          = "updater-go"
+	pluginSchemaVersion = 1
+)
+
+// pluginVersion is set at build time via -ldflags "-X main.pluginVersion=...".
+var pluginVersion = "dev"
 
 func main() {
-	os.Exit(run(os.Stdout, os.Stderr, os.Getenv))
+	sdk.Serve(sdk.Plugin{
+		Name:           pluginName,
+		Version:        pluginVersion,
+		SchemaVersion:  pluginSchemaVersion,
+		SupportsDryRun: true,
+		Updater:        newUpdaterServer(),
+		Legacy:         func() int { return run(os.Stdout, os.Stderr, os.Getenv) },
+	})
 }
 
 func run(stdout, stderr io.Writer, getenv func(string) string) int {
@@ -31,17 +45,14 @@ func run(stdout, stderr io.Writer, getenv func(string) string) int {
 	}
 	version = strings.TrimPrefix(version, "v")
 
-	file := getenv("SEMREL_PLUGIN_FILE")
-	if file == "" {
-		file = "internal/version/version.go"
-	}
+	file := targetFile(getenv)
 
 	varName := getenv("SEMREL_PLUGIN_VAR_NAME")
 	if varName == "" {
 		varName = "Version"
 	}
 
-	if getenv("SEMREL_DRY_RUN") == "true" || getenv("SEMREL_DRY_RUN") == "1" || getenv("SEMREL_PLUGIN_DRY_RUN") == "true" {
+	if isDryRun(getenv) {
 		diff, err := plugin.NewUpdater().Preview(file, varName, version)
 		if err != nil {
 			_, _ = fmt.Fprintln(stderr, "updater-go:", err)
@@ -63,4 +74,15 @@ func run(stdout, stderr io.Writer, getenv func(string) string) int {
 
 	_, _ = fmt.Fprintf(stdout, "updater-go: updated %s to version %s\n", file, version)
 	return 0
+}
+
+func targetFile(getenv func(string) string) string {
+	if file := getenv("SEMREL_PLUGIN_FILE"); file != "" {
+		return file
+	}
+	return "internal/version/version.go"
+}
+
+func isDryRun(getenv func(string) string) bool {
+	return getenv("SEMREL_DRY_RUN") == "true" || getenv("SEMREL_DRY_RUN") == "1" || getenv("SEMREL_PLUGIN_DRY_RUN") == "true"
 }
