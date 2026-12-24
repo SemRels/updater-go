@@ -104,8 +104,7 @@ else prints a hint and exits with code 2.
 The plugin speaks only the semrel gRPC plugin protocol ([ADR-001]). It serves
 `FilesUpdaterPlugin.UpdateFiles`, which returns the updated file in
 `updated_files` and the diff or summary in `report.output`, and
-`MetadataPlugin.GetInfo`. It requires a semrel core with gRPC plugin support
-([SemRels/semrel#432]). The legacy environment/stdout/exit-code protocol is no
+`MetadataPlugin.GetInfo`. It requires semrel 0.33.0 or later. The legacy environment/stdout/exit-code protocol is no
 longer supported. `SEMREL_PLUGIN_*` environment variables remain a valid source
 for the settings above.
 
@@ -115,4 +114,3 @@ Apache-2.0
 
 [plugin documentation]: https://www.semrel.io/plugins/updaters/updater-go/
 [ADR-001]: https://github.com/SemRels/semrel-api#plugin-protocol-adr-001
-[SemRels/semrel#432]: https://github.com/SemRels/semrel/pull/432
